@@ -1,0 +1,19 @@
+{
+  "scope": "Fleet30 offline engineering acceptance, not an operational aviation specification",
+  "max_abs_xyz_m": [
+    0.75,
+    0.25,
+    0.1
+  ],
+  "max_angle_deg": 0.3,
+  "max_origin_reprojection_px": 1.5,
+  "max_centerline_cross_track_at_40m_m": 0.25,
+  "max_ground_median_abs_z_m": 0.1,
+  "max_aircraft_point_alignment_p95_m": 1.0,
+  "min_line_span_m": 15.0,
+  "min_dynamic_frames": 450,
+  "required_frames": 900,
+  "required_packets": 810000,
+  "required_stops": 6,
+  "max_stop_endpoint_m": 0.2
+}

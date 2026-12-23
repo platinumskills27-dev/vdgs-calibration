@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "unit": "m",
+  "layouts": {
+    "layout_b367c865a8": {
+      "centerline_start_m": [
+        0,
+        0
+      ],
+      "centerline_direction": [
+        1,
+        0
+      ],
+      "stop_lines": [
+        {
+          "id": 1,
+          "aircraft": "A350-900 B777-300",
+          "x_m": 0.0,
+          "y_range_m": [
+            -1.52,
+            1.52
+          ]
+        },
+        {
+          "id": 2,
+          "aircraft": "A340-200/300/500 A330-300 B787-9 A380-800 B747-8 B747-400 B767-400",
+          "x_m": 2.45789,
+          "y_range_m": [
+            0.0,
+            1.52
+          ]
+        },
+        {
+          "id": 3,
+          "aircraft": "B777-200 B787-8 MD11",
+          "x_m": 5.04973,
+          "y_range_m": [
+            0.0,
+            1.52
+          ]
+        },
+        {
+          "id": 4,
+          "aircraft": "A330-200 B767-300 DC10",
+          "x_m": 7.6883,
+          "y_range_m": [
+            0.0,
+            1.52
+          ]
+        },
+        {
+          "id": 5,
+          "aircraft": "A300 A310 B757 B767-200",
+          "x_m": 9.89386,
+          "y_range_m": [
+            0.0,
+            1.52
+          ]
+        },
+        {
+          "id": 6,
+          "aircraft": "A321 A320 A319 A318 B737-900/800/700",
+          "x_m": 12.12279,
+          "y_range_m": [
+            0.0,
+            1.52
+          ]
+        }
+      ]
+    }
+  },
+  "stands": {
+    "G336": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        100.04973
+      ]
+    },
+    "G403": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        97.45789
+      ]
+    },
+    "G331": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        100.04973
+      ]
+    },
+    "G408": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        97.45789
+      ]
+    },
+    "G335": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        97.45789,
+        100.04973
+      ]
+    },
+    "G518": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        97.45789
+      ]
+    },
+    "G507": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0,
+        97.45789
+      ]
+    },
+    "G521": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0,
+        97.45789
+      ]
+    },
+    "G529": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0,
+        97.45789
+      ]
+    },
+    "G531": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0,
+        97.45789
+      ]
+    },
+    "G515": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0,
+        97.45789
+      ]
+    },
+    "G528": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0,
+        97.45789
+      ]
+    },
+    "G513": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0
+      ]
+    },
+    "G308": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        95.0
+      ]
+    },
+    "G512": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        97.45789
+      ]
+    },
+    "G401": {
+      "layout_id": "layout_b367c865a8",
+      "observed_extents_m": [
+        97.45789
+      ]
+    }
+  }
+}
