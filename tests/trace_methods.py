@@ -10,13 +10,14 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-from calibrate import ROOT, estimate, fingerprint, write_json
+from runtime.calibrate import estimate, fingerprint, write_json
+from tests.paths import FLEET, TEST_DIR
 
 
 def trace(case):
-    folder = ROOT / "results" / case
+    folder = TEST_DIR / "results" / case
     ref = json.loads((folder / "extrinsics.json").read_text())
-    path = ROOT.parent / "08_Exports/Fleet30" / case / "rgb.mp4"
+    path = FLEET / case / "rgb.mp4"
     calls = []
 
     def watcher(key):
@@ -37,12 +38,12 @@ def trace(case):
                 label += " TM_CCOEFF"
             res = original(*a, **kw)
             calls.append(
-                dict(
-                    name=label,
-                    line=line,
-                    input_shape=list(a[0].shape),
-                    result_shape=None if res is None else list(res.shape),
-                )
+                {
+                    "name": label,
+                    "line": line,
+                    "input_shape": list(a[0].shape),
+                    "result_shape": None if res is None else list(res.shape),
+                }
             )
             return res
 
@@ -65,26 +66,26 @@ def trace(case):
         )
     )
     assert error <= 1.0e-10
-    return dict(
-        stand=ref["stand"],
-        aggregation=result["image_aggregation"],
-        difference=error,
-        counts=dict(Counter(c["name"] for c in calls)),
-        calls=calls,
-    )
+    return {
+        "stand": ref["stand"],
+        "aggregation": result["image_aggregation"],
+        "difference": error,
+        "counts": dict(Counter(c["name"] for c in calls)),
+        "calls": calls,
+    }
 
 
 if __name__ == "__main__":
     cases = {s: trace(s) for s in (sys.argv[1:] or ["01", "13", "24", "28"])}
     write_json(
-        ROOT / "results" / "method_trace.json",
-        dict(
-            algorithm_sha256=fingerprint(),
-            opencv=cv.__version__,
-            numpy=np.__version__,
-            python=platform.python_version(),
-            cases=cases,
-        ),
+        TEST_DIR / "results" / "method_trace.json",
+        {
+            "algorithm_sha256": fingerprint(),
+            "opencv": cv.__version__,
+            "numpy": np.__version__,
+            "python": platform.python_version(),
+            "cases": cases,
+        },
     )
     for case, v in cases.items():
         print(case, v["counts"])

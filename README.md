@@ -1,6 +1,15 @@
 # Fleet30 固定相机视觉自标定
 
-本目录的主程序是 `calibrate.py`。它从固定相机的 RGB 靠泊视频估计 OT128 在机位坐标系中的位姿。每段视频独立求解。所有场景共用同一份代码、相机配置和检测参数。可用机位号查询 `stand_library.json` 中的标线模板。推理只需 `calibrate.py`、`vision.py`、`fleet30.json`、`stand_library.json` 和 `sensors.json`。
+[运行入口](runtime/calibrate.py) 从固定相机的 RGB 靠泊视频估计 OT128 在机位坐标系中的位姿。每段视频独立求解。所有场景共用同一份代码、相机配置和检测参数。可用机位号查询 `stand_library.json` 中的标线模板。
+
+## 目录与部署
+
+| 目录 | 内容 | 使用方式 |
+|---|---|---|
+| [runtime/](runtime/) | `calibrate.py`、`vision.py`、`fleet30.json`、`stand_library.json`、`sensors.json` | 单独复制这五个文件到同一目录即可部署，运行环境需有 NumPy 和 OpenCV。 |
+| [tests/](tests/) | 单元测试、Fleet30 编号映射、建库、解码、验收、报告和打包工具 | 从仓库根目录用 `python -m tests.<模块名>` 运行。验证产物写入 `tests/results/`，解码缓存位于 `tests/cache/`。 |
+
+下文的相对路径均以仓库根目录为起点。运行态不读取测试目录。旧版使用 `python calibrate.py` 的命令改为 `python runtime/calibrate.py`，导入入口改为 `from runtime.calibrate import estimate`。独立部署时也可在五个文件所在目录直接运行 `python calibrate.py`。
 
 ## 适用条件和输出
 
@@ -16,32 +25,31 @@
 
 ## 机位模板库
 
-`stand_library.json` 包含 16 个机位号。30 组的六条停止线形状和间距一致，故库内共享同一个布局。中心线远端的记录长度随目标停止线变化，库中保留各机位出现过的长度，匹配时仅使用近端和有图像支持的线段。库中没有设备原点、相机或雷达姿态、世界坐标、航迹或逐场景答案。`fleet30_stands.json` 只将文件夹编号映射到机位号。
+`stand_library.json` 包含 16 个机位号。30 组的六条停止线形状和间距一致，故库内共享同一个布局。中心线远端的记录长度随目标停止线变化，库中保留各机位出现过的长度，匹配时仅使用近端和有图像支持的线段。库中没有设备原点、相机或雷达姿态、世界坐标、航迹或逐场景答案。`tests/fleet30_stands.json` 只将文件夹编号映射到机位号。
 
-用 `--stand G336` 或 `--stand 336` 选择单个机位。未知编号会报错。批量运行时可指定 `--stand-map fleet30_stands.json`。若库内只有一种布局，可不指定机位号，便于检验结果是否依赖文件名。当存在多种布局时需提供机位号。当前识别器适用于首条横线贯通、其余五条在左侧的 Fleet30 图案，新的标线类型需重新验证。
+用 `--stand G336` 或 `--stand 336` 选择单个机位。未知编号会报错。批量运行时可指定 `--stand-map tests/fleet30_stands.json`。若库内只有一种布局，可不指定机位号，便于检验结果是否依赖文件名。当存在多种布局时需提供机位号。当前识别器适用于首条横线贯通、其余五条在左侧的 Fleet30 图案，新的标线类型需重新验证。
 
 重建模板库只在准备新资料时使用。脚本选取中心线第一个端点为原点，由中心线方向和第一条贯通线建立正交轴，将横线转成局部几何。若同一机位出现互相冲突的横线布局，生成器会报错。先在独立目录中检查结果。
 
 ```bash
-.venv/bin/python build_library.py ../08_Exports/Fleet30 --output trial/library
+.venv/bin/python -m tests.build_library ../08_Exports/Fleet30 --output trial/library
 ```
 
 ## 使用
 
-工作区为 `/home/westwell/mingqi_workspace/VDGS`。本机和 wellocean 已在 `calibration/.venv` 准备 Python 3.12 环境。在新环境中可先执行以下命令。
+在仓库根目录准备 Python 3.12 环境。锁定依赖包含推理所需的 NumPy、OpenCV 以及验收绘图所需的 Pillow。
 
 ```bash
-cd calibration
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-lock.txt
 ```
 
-从 calibration 目录运行。单个视频的文件名可以任意指定。批量输入的每个子目录对应一组场景，其中必须有 rgb.mp4。建议用独立目录存放重新运行的结果，保留已验收文件。
+单个视频的文件名可以任意指定。批量输入的每个子目录对应一组场景，其中必须有 rgb.mp4。每次重跑应使用新的空输出目录，避免误读上次成功的旧结果。没有 Fleet30 视频时，单元测试会跳过依赖真实样片的用例。
 
 ```bash
-.venv/bin/python calibrate.py --video ../08_Exports/Fleet30/01/rgb.mp4 --stand G336 --output trial/one.json
-.venv/bin/python calibrate.py --fleet ../08_Exports/Fleet30 --stand-map fleet30_stands.json --output trial/fleet
-.venv/bin/python -m unittest -v test_calibration.py
+.venv/bin/python runtime/calibrate.py --video ../08_Exports/Fleet30/01/rgb.mp4 --stand G336 --output trial/one.json
+.venv/bin/python runtime/calibrate.py --fleet ../08_Exports/Fleet30 --stand-map tests/fleet30_stands.json --output trial/fleet
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 批处理会在 `trial/fleet/<场景>/extrinsics.json` 写入结果，在 `trial/fleet/run.json` 列出失败项。如有失败则返回非零状态。对无有效中心线、图像尺寸不符、关键帧缺失等情况应检查输入。不可用其他机位或真值补齐。
@@ -50,7 +58,7 @@ python3.12 -m venv .venv
 
 ```python
 import numpy as np
-from calibrate import estimate
+from runtime.calibrate import estimate
 
 pose = estimate("../08_Exports/Fleet30/01/rgb.mp4", stand="G336")
 T = np.asarray(pose["T_stand_from_lidar"])
@@ -72,13 +80,18 @@ def lidar_to_stand(points):
 
 ## 独立验证
 
-仅验证程序读取每组真值和点云。验证脚本依赖 wellocean 上的原始项目目录、Hesai SDK、设备角度表和发射时序、FFmpeg、中文字体、Blender 射线对照文件及完整的 Fleet30 导出数据。推理不需要这些依赖。在原项目的 calibration 目录中执行以下命令可重跑。
+只有离线工具使用真值和点云。以下命令需要完整的验证工作区。
+
+- `../08_Exports/Fleet30/<编号>/` 提供视频、PCAP、设备角度表、发射时序和场景资料。`../07_QA/Fleet30/<编号>/` 提供射线表。
+- C++17 编译器默认使用 `g++`，可用 `CXX` 指定。Hesai SDK 2.0.12 默认在 `../02_Tools/hesai`，可用 `HESAI_SDK_DIR` 指定 SDK 根目录。
+- 验证视频使用 `../02_Tools/vdpk/imageio_ffmpeg/binaries/` 下的 FFmpeg 及中文字体。报告和通知工具仅在显式运行时生成文件或外发。
+- 旧版结果和新版源码指纹不同。请保留旧验收目录，在新的验证目录中重跑。
 
 ```bash
-bash build.sh
+bash tests/build.sh
 export OPENBLAS_NUM_THREADS=1
-seq -w 1 30 | xargs -n1 -P4 .venv/bin/python run_case.py
-.venv/bin/python replay.py
+seq -w 1 30 | xargs -n1 -P4 .venv/bin/python -m tests.run_case
+.venv/bin/python -m tests.replay
 ```
 
 - `stability.py` 另用 37、112、187、262、337、412、487 帧独立估计，记录两组结果的位置差与旋转角差。这是同一场景的重复性测试。
@@ -89,23 +102,23 @@ seq -w 1 30 | xargs -n1 -P4 .venv/bin/python run_case.py
 - `replay.py` 将 30 段视频随机改名放入独立目录，只复制五个推理文件，按打乱的顺序重新估计并比较矩阵。
 - `proof.py` 使用固定视角绘制验证附件。动画按 PCAP 时间戳播放，不补全遮挡。蓝色点是运动回波，可能含其他变化点。青色实线为视觉和模板联合拟合的标线，橙色虚线为同帧坐标系下的真值线。底部坐标轴分别显示相机和雷达的方向。
 
-## 文件
+## 验证产物
 
-每组位于 `results/<编号>/`。主文件是 `extrinsics.json`。`validation.json` 含误差和验收结论，`repeatability.json` 含复测结果，`stop_lines.csv` 保留两组帧中每条停止线的响应、机型、峰值与拟合误差，`aircraft_controls.csv` 与 `sweeps.csv` 分别记录机身对照点与每圈统计。视频和封面保留在工作区，算法包不含视频、PCAP 或原始场景。
+每组位于 `tests/results/<编号>/`。主文件是 `extrinsics.json`。`validation.json` 含误差和验收结论，`repeatability.json` 含复测结果，`stop_lines.csv` 保留两组帧中每条停止线的响应、机型、峰值与拟合误差，`aircraft_controls.csv` 与 `sweeps.csv` 分别记录机身对照点与每圈统计。视频和封面保留在工作区，算法包不含视频、PCAP 或原始场景。
 
 ## 汇总与复测
 
-`results/Fleet30.json` 便于程序批量读取矩阵，`results/Fleet30.csv` 包含姿态与误差指标，`results/Stops.csv` 每条停止线有主测和复测两行。`results/Fleet30-report.pdf` 是阅读版报告。`results/Fleet30-design.pdf` 详述算法、公式、局限、开源依赖与项目自研部分。可在第 6 页点击上游链接，结合 `results/method_trace.json` 查看场景 01、13、24、28 实际执行的函数与调用次数。
+`tests/results/Fleet30.json` 便于程序批量读取矩阵，`tests/results/Fleet30.csv` 包含姿态与误差指标，`tests/results/Stops.csv` 每条停止线有主测和复测两行。`tests/results/Fleet30-report.pdf` 是阅读版报告。`tests/results/Fleet30-design.pdf` 详述算法、公式、局限、开源依赖与项目自研部分。可在第 6 页点击上游链接，结合 `tests/results/method_trace.json` 查看场景 01、13、24、28 实际执行的函数与调用次数。
 
 以下命令在 30 组场景已完成 `run_case.py` 和 `replay.py` 后运行。汇总程序会核对视频、版本和矩阵校验值，因此需在有全部验证视频的工作区运行。
 
 ```bash
-.venv/bin/python aggregate.py
-.venv/bin/python trace_methods.py
+.venv/bin/python -m tests.aggregate
+.venv/bin/python -m tests.trace_methods
 uv pip install --python .venv/bin/python weasyprint
-.venv/bin/python report.py
-.venv/bin/python design.py
-.venv/bin/python package.py
+.venv/bin/python -m tests.report
+.venv/bin/python -m tests.design
+.venv/bin/python -m tests.package
 ```
 
-生成 PDF 需要 WeasyPrint、Pango 和 Noto Sans CJK SC 字体。以上报告依赖可另装在独立环境，不参与标定。
+生成的归档位于 `tests/dist/Fleet30-calibration.zip`，保留 `runtime/` 和 `tests/` 布局。生成 PDF 需要 WeasyPrint、Pango 和 Noto Sans CJK SC 字体。以上报告依赖可另装在独立环境，不参与标定。

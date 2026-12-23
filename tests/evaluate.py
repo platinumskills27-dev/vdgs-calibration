@@ -5,8 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
-LIMITS = json.loads((ROOT / "limits.json").read_text())
+from tests.paths import FLEET, TEST_DIR
+
+LIMITS = json.loads((TEST_DIR / "limits.json").read_text())
 
 
 def reference(meta):
@@ -42,24 +43,22 @@ def compare(meta, T):
         and pix <= LIMITS["max_origin_reprojection_px"]
         and cross <= LIMITS["max_centerline_cross_track_at_40m_m"]
     )
-    return dict(
-        delta_m=t.tolist(),
-        translation_error_m=float(np.linalg.norm(t)),
-        angle_deg=angle,
-        origin_reprojection_px=pix,
-        cross_track_40m_m=cross,
-        pose_pass=passed,
-    )
+    return {
+        "delta_m": t.tolist(),
+        "translation_error_m": float(np.linalg.norm(t)),
+        "angle_deg": angle,
+        "origin_reprojection_px": pix,
+        "cross_track_40m_m": cross,
+        "pose_pass": passed,
+    }
 
 
 if __name__ == "__main__":
     import sys
 
-    data = (
-        Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "08_Exports/Fleet30"
-    )
+    data = Path(sys.argv[1]) if len(sys.argv) > 1 else FLEET
     ok = 0
-    for z in sorted((ROOT / "results").glob("??/extrinsics.json")):
+    for z in sorted((TEST_DIR / "results").glob("??/extrinsics.json")):
         out = json.loads(z.read_text())
         meta = json.loads((data / z.parent.name / "gt.json").read_text())
         e = compare(meta, np.array(out["T_stand_from_lidar"]))

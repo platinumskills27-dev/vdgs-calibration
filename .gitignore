@@ -10,6 +10,10 @@ logs/
 decode
 /results
 /dist
+/tests/results/
+/tests/diagnostics/
+/tests/receipts/
+/tests/dist/
 /trial/
 .env
 .env.*

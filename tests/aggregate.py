@@ -1,9 +1,14 @@
 """Summarise verified scene results. No thresholds or configuration selection in this step."""
 
-import csv, hashlib, json, sys
-from pathlib import Path
+import csv
+import hashlib
+import json
+import sys
+
 import numpy as np
-from calibrate import ROOT, fingerprint, write_json
+
+from runtime.calibrate import fingerprint, write_json
+from tests.paths import TEST_DIR
 
 
 def sha(file):
@@ -18,7 +23,7 @@ def csv_rows(file, data):
 
 
 def build(n=30, full=True):
-    path = ROOT / "results"
+    path = TEST_DIR / "results"
     records = []
     stops = []
     matrices = {}
@@ -32,24 +37,25 @@ def build(n=30, full=True):
         case = f"{idx:02d}"
         folder = path / case
 
-        def read(name):
-            return json.loads((folder / (name + ".json")).read_text())
-
-        pose = read("extrinsics")
-        check = read("validation")
-        vid = read("proof")
+        pose = json.loads((folder / "extrinsics.json").read_text())
+        check = json.loads((folder / "validation.json").read_text())
+        vid = json.loads((folder / "proof.json").read_text())
+        repeat = json.loads((folder / "repeatability.json").read_text())
         if not (
             check["case"] == case
             and check["final_rgb"]
-            and check["passed"] and check["pose_pass"] and check["holdout_pass"]
+            and check["passed"]
+            and check["pose_pass"]
+            and check["holdout_pass"]
             and check["original_hash_checked"]
-            and check["frames"] == 900 and check["packets"] == 810000
+            and check["frames"] == 900
+            and check["packets"] == 810000
             and check["stop_count"] == check["holdout_stop_count"] == 6
             and pose["stand"] == check["stand"]
             and check["algorithm_sha256"]
             == stamp
             == pose["algorithm_sha256"]
-            == read("repeatability")["holdout"]["algorithm_sha256"]
+            == repeat["holdout"]["algorithm_sha256"]
         ):
             raise ValueError("Wrong build or failed check " + case)
         if not (
@@ -95,21 +101,21 @@ def build(n=30, full=True):
                 dz_m=check["delta_m"][2],
             )
         )
-        matrices[case] = dict(
-            stand=check["stand"],
-            T_stand_from_lidar=pose["T_stand_from_lidar"],
-            T_lidar_from_stand=pose["T_lidar_from_stand"],
-            T_stand_from_camera=pose["T_stand_from_camera"],
-        )
+        matrices[case] = {
+            "stand": check["stand"],
+            "T_stand_from_lidar": pose["T_stand_from_lidar"],
+            "T_lidar_from_stand": pose["T_lidar_from_stand"],
+            "T_stand_from_camera": pose["T_stand_from_camera"],
+        }
 
     def stats(a):
         v = np.abs(np.asarray(a, float))
-        return dict(
-            mean=float(v.mean()),
-            median=float(np.median(v)),
-            p95=float(np.percentile(v, 95)),
-            maximum=float(np.max(v)),
-        )
+        return {
+            "mean": float(v.mean()),
+            "median": float(np.median(v)),
+            "p95": float(np.percentile(v, 95)),
+            "maximum": float(np.max(v)),
+        }
 
     summary = {
         k: stats([z[k] for z in records])
@@ -133,7 +139,7 @@ def build(n=30, full=True):
             )
     summary.update(
         scenes=n,
-        stands=len(set(z["stand"] for z in records)),
+        stands=len({z["stand"] for z in records}),
         algorithm_sha256=stamp,
         frames=sum(z["frames"] for z in records),
         packets=sum(z["packets"] for z in records),
@@ -143,18 +149,18 @@ def build(n=30, full=True):
         controls=sum(z["matched_aircraft_rays"] for z in records),
         points=sum(z["valid_points"] for z in records),
     )
-    dest = path if full else ROOT / "diagnostics" / "draft"
+    dest = path if full else TEST_DIR / "diagnostics" / "draft"
     dest.mkdir(exist_ok=True, parents=True)
     csv_rows(dest / "Fleet30.csv", records)
     csv_rows(dest / "Stops.csv", stops)
     write_json(
         dest / "Fleet30.json",
-        dict(
-            algorithm_sha256=stamp,
-            translation_unit="m",
-            description="p_stand = T_stand_from_lidar @ p_lidar",
-            scenes=matrices,
-        ),
+        {
+            "algorithm_sha256": stamp,
+            "translation_unit": "m",
+            "description": "p_stand = T_stand_from_lidar @ p_lidar",
+            "scenes": matrices,
+        },
     )
     write_json(dest / "summary.json", summary)
     print(

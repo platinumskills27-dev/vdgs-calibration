@@ -1,10 +1,15 @@
 """Run the frozen estimator, verification and proof rendering in order on wellocean."""
 
-import json, sys, hashlib, subprocess
-from calibrate import ROOT, fingerprint
-from stability import check
-from validate import verify, FLEET
-from proof import render
+import hashlib
+import json
+import subprocess
+import sys
+
+from runtime.calibrate import fingerprint
+from tests.paths import FLEET, TEST_DIR
+from tests.proof import render
+from tests.stability import check
+from tests.validate import verify
 
 
 def run(case):
@@ -12,9 +17,9 @@ def run(case):
         raise ValueError(case)
     if not (FLEET / case / "verified.json").exists():
         raise RuntimeError("Awaiting completed RGB: " + case)
-    output = ROOT / "results" / case
+    output = TEST_DIR / "results" / case
     check(case)
-    subprocess.run(["bash", str(ROOT / "decode.sh"), case], check=True)
+    subprocess.run(["bash", str(TEST_DIR / "decode.sh"), case], check=True)
     quality = verify(case)
     if not quality["final_rgb"]:
         raise RuntimeError("Failed: " + case)

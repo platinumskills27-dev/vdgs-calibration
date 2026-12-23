@@ -11,11 +11,11 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from validate import FLEET, ROOT, apply, records
+from tests.paths import FLEET, TEST_DIR, WORKSPACE
+from tests.validate import apply, records
 
 cv.setNumThreads(1)
 W, H = 1600, 900
-FF = next((ROOT.parent / "02_Tools/vdpk/imageio_ffmpeg/binaries").glob("ffmpeg-linux*"))
 INK = (229, 240, 248)
 GRAY = (151, 177, 196)
 BLUE = (113, 183, 245)
@@ -243,7 +243,7 @@ def background(case, meta, est, info, M):
 
 
 def render(case, preview=False):
-    out = ROOT / "results" / case
+    out = TEST_DIR / "results" / case
     info = json.loads((out / "validation.json").read_text())
     assert info["final_rgb"]
     meta = json.loads((FLEET / case / "gt.json").read_text())
@@ -251,10 +251,14 @@ def render(case, preview=False):
     M = np.array(est["T_stand_from_lidar"])
     bg, A, shift = background(case, meta, est, info, M)
     if not preview:
+        binaries = WORKSPACE / "02_Tools/vdpk/imageio_ffmpeg/binaries"
+        ffmpeg = next(binaries.glob("ffmpeg-linux*"), None)
+        if ffmpeg is None:
+            raise FileNotFoundError(f"Missing FFmpeg in {binaries}")
         dst = out / f"{case}_{meta['stand']}_calibration.mp4"
         tmp = dst.with_suffix(".work.mp4")
         args = [
-            str(FF),
+            str(ffmpeg),
             "-loglevel",
             "error",
             "-y",
@@ -354,7 +358,7 @@ def render(case, preview=False):
         raise RuntimeError("Encode failed")
     check = subprocess.run(
         [
-            str(FF),
+            str(ffmpeg),
             "-v",
             "error",
             "-xerror",
@@ -373,14 +377,16 @@ def render(case, preview=False):
     )
     assert b"frame=900\n" in check.stdout and b"out_time_us=90000000" in check.stdout
     tmp.replace(dst)
-    manifest = dict(
-        name=dst.name,
-        sha256=hashlib.sha256(dst.read_bytes()).hexdigest(),
-        frames=saved,
-        pose_sha256=hashlib.sha256((out / "extrinsics.json").read_bytes()).hexdigest(),
-        bytes=dst.stat().st_size,
-        frames_with_motion=int(np.count_nonzero(output)),
-    )
+    manifest = {
+        "name": dst.name,
+        "sha256": hashlib.sha256(dst.read_bytes()).hexdigest(),
+        "frames": saved,
+        "pose_sha256": hashlib.sha256(
+            (out / "extrinsics.json").read_bytes()
+        ).hexdigest(),
+        "bytes": dst.stat().st_size,
+        "frames_with_motion": int(np.count_nonzero(output)),
+    }
     (out / "proof.json").write_text(json.dumps(manifest, indent=2))
     print(case, manifest["bytes"], manifest["frames_with_motion"], flush=True)
 

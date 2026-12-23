@@ -11,25 +11,20 @@ from pathlib import Path
 
 import numpy as np
 
-from calibrate import ROOT, fingerprint, write_json
+from runtime.calibrate import ROOT, RUNTIME_FILES, fingerprint, write_json
+from tests.paths import FLEET, TEST_DIR
 
 
 def replay(cases):
     random.Random(321).shuffle(cases)
-    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        for file in (
-            "vision.py",
-            "calibrate.py",
-            "sensors.json",
-            "fleet30.json",
-            "stand_library.json",
-        ):
+        for file in RUNTIME_FILES:
             shutil.copyfile(ROOT / file, folder / file)
         for k, case in enumerate(cases):
             clean = folder / "anonymous" / f"video_{k:03d}"
             clean.mkdir(parents=True)
-            src = ROOT.parent / "08_Exports/Fleet30" / case / "rgb.mp4"
+            src = FLEET / case / "rgb.mp4"
             shutil.copyfile(src, clean / "rgb.mp4")
         subprocess.run(
             [sys.executable, "calibrate.py", "--fleet", "anonymous", "--output", "out"],
@@ -42,7 +37,7 @@ def replay(cases):
                 (folder / "out" / f"video_{k:03d}" / "extrinsics.json").read_text()
             )
             expected = json.loads(
-                (ROOT / "results" / case / "extrinsics.json").read_text()
+                (TEST_DIR / "results" / case / "extrinsics.json").read_text()
             )
             if (
                 isolated["algorithm_sha256"] != fingerprint()
@@ -60,12 +55,14 @@ def replay(cases):
             sha = hashlib.sha256(
                 (folder / "anonymous" / f"video_{k:03d}" / "rgb.mp4").read_bytes()
             ).hexdigest()
-            report[case] = dict(
-                anonymous_index=k, max_matrix_difference=float(diff), video_sha256=sha
-            )
+            report[case] = {
+                "anonymous_index": k,
+                "max_matrix_difference": float(diff),
+                "video_sha256": sha,
+            }
         write_json(
-            ROOT / "results" / "replay.json",
-            dict(algorithm_sha256=fingerprint(), scenes=report),
+            TEST_DIR / "results" / "replay.json",
+            {"algorithm_sha256": fingerprint(), "scenes": report},
         )
         print(f"{len(cases)} identical results in a shuffled RGB-only replay")
 

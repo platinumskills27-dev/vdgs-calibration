@@ -239,18 +239,18 @@ def match_layout(model, image, H, m, b, seed):
         raw = u0 - offset
         fitted = stations[j] + gain[j] * (raw - stations[j]) if j else 0.0
         matches.append(
-            dict(
-                id=j + 1,
-                aircraft=template["aircraft"],
-                measured_x_m=raw,
-                detected=found,
-                score=amplitude,
-                positive_fraction=fraction,
-                x_m=float(fitted) if found else None,
-                template_x_m=float(stations[j]),
-                source="image_and_layout" if found else "no_observation",
-                y_range_m=template["y_range_m"],
-            )
+            {
+                "id": j + 1,
+                "aircraft": template["aircraft"],
+                "measured_x_m": raw,
+                "detected": found,
+                "score": amplitude,
+                "positive_fraction": fraction,
+                "x_m": float(fitted) if found else None,
+                "template_x_m": float(stations[j]),
+                "source": "image_and_layout" if found else "no_observation",
+                "y_range_m": template["y_range_m"],
+            }
         )
     return seed + offset * cs, matches
 
@@ -314,46 +314,46 @@ def solve(model, image):
     def transform(x, y):
         return [float((x - d) / cs), float(y / cs), 0.0]
 
-    marks = [dict(id=0, ends=[transform(d, 0), transform(far, 0)])]
+    marks = [{"id": 0, "ends": [transform(d, 0), transform(far, 0)]}]
     for stop in stops:
         if stop["detected"]:
             marks.append(
-                dict(
-                    id=stop["id"],
-                    ends=[[stop["x_m"], y, 0.0] for y in stop["y_range_m"]],
-                    source=stop["source"],
-                )
+                {
+                    "id": stop["id"],
+                    "ends": [[stop["x_m"], y, 0.0] for y in stop["y_range_m"]],
+                    "source": stop["source"],
+                }
             )
     boundary = O[:2] + np.array([cs, sn]) * span
     uv = cv.perspectiveTransform(np.array([[O[:2], boundary]], dtype="f"), H).reshape(
         -1, 2
     )
-    return dict(
-        estimated_dof=["x_m", "y_m", "yaw_deg"],
-        yaw_deg=float(np.rad2deg(np.arctan2(lidar[1, 0], lidar[0, 0]))),
-        line_support_samples=int(inlier.sum()),
-        line_fit_median_abs_m=float(
+    return {
+        "estimated_dof": ["x_m", "y_m", "yaw_deg"],
+        "yaw_deg": float(np.rad2deg(np.arctan2(lidar[1, 0], lidar[0, 0]))),
+        "line_support_samples": int(inlier.sum()),
+        "line_fit_median_abs_m": float(
             np.median(abs(points[inlier, 1] - m * points[inlier, 0] - b)) * cs
         ),
-        T_stand_from_lidar=lidar.tolist(),
-        R_stand_from_lidar=lidar[:3, :3].tolist(),
-        t_stand_from_lidar_m=lidar[:3, 3].tolist(),
-        T_stand_from_camera=camera.tolist(),
-        convention="column vectors, metres. +X away from terminal, +Y left, +Z up",
-        constraints=dict(
-            level_mount=True,
-            nominal_height_m=model["nominal_height_m"],
-            marking_height_m=model["marking_height_m"],
-            visual_dof=["longitudinal", "lateral", "yaw"],
-        ),
-        centerline_uv=(uv + model["origin_px"]).tolist(),
-        markings=marks,
-        stop_lines=stops,
-        detected_count=sum(line["detected"] for line in stops),
-        support_m=span,
-        coarse_forward_m=float(coarse),
-        refined_forward_m=d,
-        source=model["source"],
-        frames=model["indices"],
-        frame_sha256=model["hashes"],
-    )
+        "T_stand_from_lidar": lidar.tolist(),
+        "R_stand_from_lidar": lidar[:3, :3].tolist(),
+        "t_stand_from_lidar_m": lidar[:3, 3].tolist(),
+        "T_stand_from_camera": camera.tolist(),
+        "convention": "column vectors, metres. +X away from terminal, +Y left, +Z up",
+        "constraints": {
+            "level_mount": True,
+            "nominal_height_m": model["nominal_height_m"],
+            "marking_height_m": model["marking_height_m"],
+            "visual_dof": ["longitudinal", "lateral", "yaw"],
+        },
+        "centerline_uv": (uv + model["origin_px"]).tolist(),
+        "markings": marks,
+        "stop_lines": stops,
+        "detected_count": sum(line["detected"] for line in stops),
+        "support_m": span,
+        "coarse_forward_m": float(coarse),
+        "refined_forward_m": d,
+        "source": model["source"],
+        "frames": model["indices"],
+        "frame_sha256": model["hashes"],
+    }

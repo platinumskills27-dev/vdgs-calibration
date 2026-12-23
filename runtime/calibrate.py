@@ -8,21 +8,24 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-import vision
+if __package__:
+    from . import vision
+else:
+    import vision
 
 ROOT = Path(__file__).resolve().parent
+RUNTIME_FILES = (
+    "calibrate.py",
+    "vision.py",
+    "sensors.json",
+    "fleet30.json",
+    "stand_library.json",
+)
 
 
 def fingerprint():
-    files = (
-        "calibrate.py",
-        "vision.py",
-        "sensors.json",
-        "fleet30.json",
-        "stand_library.json",
-    )
     return hashlib.sha256(
-        b"".join((ROOT / name).read_bytes() for name in files)
+        b"".join((ROOT / name).read_bytes() for name in RUNTIME_FILES)
     ).hexdigest()
 
 
@@ -68,13 +71,13 @@ def lookup(stand=None):
     lines = library["layouts"][key]["stop_lines"]
     if len(lines) != 6 or any(r["id"] != j + 1 for j, r in enumerate(lines)):
         raise ValueError("Expected the Fleet30 six-bar layout")
-    return dict(
-        stand=stand,
-        layout_id=key,
-        stop_lines=lines,
-        stations_m=[r["x_m"] for r in lines],
-        widths_m=[r["y_range_m"][1] - r["y_range_m"][0] for r in lines],
-    )
+    return {
+        "stand": stand,
+        "layout_id": key,
+        "stop_lines": lines,
+        "stations_m": [r["x_m"] for r in lines],
+        "widths_m": [r["y_range_m"][1] - r["y_range_m"][0] for r in lines],
+    }
 
 
 def estimate(video, indices=None, *, stand=None):
@@ -97,18 +100,18 @@ def estimate(video, indices=None, *, stand=None):
         try:
             measured = vision.solve(model, render().astype("f"))
         except ValueError as error:
-            failures.append(dict(method=label, reason=str(error)))
+            failures.append({"method": label, "reason": str(error)})
             continue
         measured["image_aggregation"] = label
         candidates.append(measured)
         if measured["detected_count"] == len(model["stop_lines"]):
             break
         failures.append(
-            dict(
-                method=label,
-                reason="incomplete layout",
-                count=measured["detected_count"],
-            )
+            {
+                "method": label,
+                "reason": "incomplete layout",
+                "count": measured["detected_count"],
+            }
         )
     if not candidates:
         raise ValueError(f"No supported stop layout: {failures}")
@@ -184,7 +187,7 @@ def run():
             errors[folder.name] = str(err)
     write_json(
         args.output / "run.json",
-        dict(algorithm_sha256=fingerprint(), total=len(dirs), errors=errors),
+        {"algorithm_sha256": fingerprint(), "total": len(dirs), "errors": errors},
     )
     if errors:
         raise SystemExit(str(errors))

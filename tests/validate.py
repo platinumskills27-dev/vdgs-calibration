@@ -8,9 +8,9 @@ import sys
 
 import numpy as np
 
-from evaluate import LIMITS, ROOT, compare, reference
+from tests.evaluate import LIMITS, compare, reference
+from tests.paths import FLEET, TEST_DIR, WORKSPACE
 
-FLEET = ROOT.parent / "08_Exports/Fleet30"
 DT = np.dtype(
     [("xyz", "<f4", (3,)), ("ray", "<u2"), ("power", "u1"), ("changed", "u1")]
 )
@@ -21,7 +21,7 @@ def apply(points, M):
 
 
 def records(case):
-    with open(ROOT / "cache" / case / "frames.bin", "rb") as f:
+    with open(TEST_DIR / "cache" / case / "frames.bin", "rb") as f:
         for k in range(900):
             ts, n, h = struct.unpack("<dII", f.read(16))
             if abs(ts - (1797897600.0 + k * 0.1 + 0.099944)) > 1e-5 or not (
@@ -40,7 +40,7 @@ def aircraft_checks(case, meta, M, G):
     # Compare sampled real returns to the original independent Blender triangle hits.
     # Use the beam table + packet range, not the rendered aircraft pose, to form each return.
     folder = FLEET / case
-    rays = ROOT.parent / "07_QA/Fleet30" / case / "rays.csv"
+    rays = WORKSPACE / "07_QA/Fleet30" / case / "rays.csv"
     angles = np.loadtxt(folder / "angles.csv", delimiter=",", skiprows=1)
     fire = np.loadtxt(folder / "fire.csv", delimiter=",", skiprows=2, usecols=(5, 6))
     rows = []
@@ -87,11 +87,11 @@ def plane_check(samples):
         coeff = np.linalg.lstsq(A[keep], X[keep, 2], rcond=None)[0]
         keep = np.abs(X[:, 2] - A @ coeff) < 0.035
     d = np.linalg.norm(coeff[:2])
-    return dict(
-        fitted_mount_height_m=float(-coeff[2] / np.hypot(1, d)),
-        fitted_mount_tilt_deg=float(np.rad2deg(np.arctan(d))),
-        plane_inlier_fraction=float(keep.mean()),
-    )
+    return {
+        "fitted_mount_height_m": float(-coeff[2] / np.hypot(1, d)),
+        "fitted_mount_tilt_deg": float(np.rad2deg(np.arctan(d))),
+        "plane_inlier_fraction": float(keep.mean()),
+    }
 
 
 def check_stops(meta, pose):
@@ -112,19 +112,19 @@ def check_stops(meta, pose):
         fit = line["x_m"]
         raw = line["measured_x_m"]
         rows.append(
-            dict(
-                id=idx,
-                aircraft=gt["labels"],
-                target=gt["target"],
-                detected=hit,
-                ground_truth_x_m=float(mid[0]),
-                raw_peak_x_m=raw,
-                fitted_x_m=fit,
-                score=line["score"],
-                positive_fraction=line["positive_fraction"],
-                raw_dx_m=float(raw - mid[0]) if hit else None,
-                fitted_dx_m=float(fit - mid[0]) if hit else None,
-                max_endpoint_m=float(
+            {
+                "id": idx,
+                "aircraft": gt["labels"],
+                "target": gt["target"],
+                "detected": hit,
+                "ground_truth_x_m": float(mid[0]),
+                "raw_peak_x_m": raw,
+                "fitted_x_m": fit,
+                "score": line["score"],
+                "positive_fraction": line["positive_fraction"],
+                "raw_dx_m": float(raw - mid[0]) if hit else None,
+                "fitted_dx_m": float(fit - mid[0]) if hit else None,
+                "max_endpoint_m": float(
                     np.max(
                         np.linalg.norm(
                             reference_xyz - np.asarray(segments[idx]), axis=1
@@ -133,13 +133,13 @@ def check_stops(meta, pose):
                 )
                 if hit
                 else None,
-            )
+            }
         )
     return rows
 
 
 def verify(case):
-    path = ROOT / "results" / case
+    path = TEST_DIR / "results" / case
     est = json.loads((path / "extrinsics.json").read_text())
     meta = json.loads((FLEET / case / "gt.json").read_text())
     M = np.array(est["T_stand_from_lidar"])
@@ -228,7 +228,7 @@ def verify(case):
                 [k, f"{stamp:.6f}", n, len(g), round(median, 5), active[-1], err]
             )
     z.update(plane_check(samples))
-    raw = ROOT / "cache" / case
+    raw = TEST_DIR / "cache" / case
     info = (raw / "decode.log").read_text().strip().splitlines()[-1].split()
     totals = dict(zip(info[::2], map(int, info[1::2])))
     assert totals["points"] == sum(counts) and totals["frames"] == len(counts)

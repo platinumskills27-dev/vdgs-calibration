@@ -22,22 +22,24 @@ def template(meta):
         if abs(coords[0, 0] - coords[1, 0]) > 0.001:
             raise ValueError("Not a transverse stop bar")
         lines.append(
-            dict(
-                id=row["id"],
-                aircraft=row["labels"],
-                x_m=float(coords[0, 0]),
-                y_range_m=sorted(coords[:, 1].tolist()),
-            )
+            {
+                "id": row["id"],
+                "aircraft": row["labels"],
+                "x_m": float(coords[0, 0]),
+                "y_range_m": sorted(coords[:, 1].tolist()),
+            }
         )
     if not lines or abs(lines[0]["x_m"]) > 0.01:
         raise ValueError("Terminal endpoint not found")
-    return dict(
-        centerline_start_m=[0, 0], centerline_direction=[1, 0], stop_lines=lines
-    ), round(float(np.linalg.norm(b - a)), 5)
+    return {
+        "centerline_start_m": [0, 0],
+        "centerline_direction": [1, 0],
+        "stop_lines": lines,
+    }, round(float(np.linalg.norm(b - a)), 5)
 
 
 def build(fleet):
-    library = dict(version=1, unit="m", layouts={}, stands={})
+    library = {"version": 1, "unit": "m", "layouts": {}, "stands": {}}
     index = {}
     for folder in sorted(p for p in fleet.iterdir() if p.is_dir()):
         meta = json.loads((folder / "gt.json").read_text())
@@ -51,7 +53,7 @@ def build(fleet):
         )
         library["layouts"][code] = layout
         entry = library["stands"].setdefault(
-            stand, dict(layout_id=code, observed_extents_m=[])
+            stand, {"layout_id": code, "observed_extents_m": []}
         )
         if entry["layout_id"] != code:
             raise ValueError("Inconsistent stop geometry for " + stand)

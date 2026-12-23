@@ -9,8 +9,9 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-import vision
-from calibrate import ROOT, estimate, lookup
+from runtime import vision
+from runtime.calibrate import ROOT, estimate, lookup
+from tests.paths import FLEET
 
 MODEL = json.loads((ROOT / "fleet30.json").read_text())
 MODEL.update(lookup())
@@ -97,16 +98,18 @@ class TestCalibration(unittest.TestCase):
             vision.plane(dict(MODEL, distortion=[0.1, 0, 0, 0]))
 
     def test_frame_failure(self):
-        with tempfile.TemporaryDirectory() as temp:
-            with self.assertRaises(ValueError):
-                estimate(Path(temp) / "missing.mp4")
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            self.assertRaisesRegex(ValueError, "Cannot open"),
+        ):
+            estimate(Path(temp) / "missing.mp4")
 
     def test_same_frames_are_not_replicates(self):
         with self.assertRaises(ValueError):
             estimate(Path("unused"), [1, 1, 1])
 
     def test_optional_video_without_annotations(self):
-        path = ROOT.parent / "08_Exports/Fleet30/01/rgb.mp4"
+        path = FLEET / "01" / "rgb.mp4"
         if not path.exists():
             self.skipTest("Local RGB sample not present")
         with tempfile.TemporaryDirectory() as tmp:

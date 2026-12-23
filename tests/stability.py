@@ -5,13 +5,14 @@ import sys
 
 import numpy as np
 
-from calibrate import ROOT, estimate, write_json
+from runtime.calibrate import estimate, write_json
+from tests.paths import FLEET, TEST_DIR
 
 
 def check(case):
-    folder = ROOT / "results" / case
-    video = ROOT.parent / "08_Exports/Fleet30" / case / "rgb.mp4"
-    stand = json.loads((ROOT / "fleet30_stands.json").read_text())[case]
+    folder = TEST_DIR / "results" / case
+    video = FLEET / case / "rgb.mp4"
+    stand = json.loads((TEST_DIR / "fleet30_stands.json").read_text())[case]
     a = estimate(video, stand=stand)
     b = estimate(video, [37, 112, 187, 262, 337, 412, 487], stand=stand)
     assert not set(a["frames"]).intersection(b["frames"])
@@ -29,7 +30,11 @@ def check(case):
     write_json(folder / "extrinsics.json", a)
     write_json(
         folder / "repeatability.json",
-        dict(delta_position_m=float(delta), delta_angle_deg=float(angle), holdout=b),
+        {
+            "delta_position_m": float(delta),
+            "delta_angle_deg": float(angle),
+            "holdout": b,
+        },
     )
     print(case, "repeat", round(delta, 3), round(angle, 4), flush=True)
 
